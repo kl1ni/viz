@@ -1,0 +1,1645 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kl1ni VIZ — Карманный конструктор визиток и мини-лендингов</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Space Grotesk', 'Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Базовые стили и плавная прокрутка */
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #090612;
+      color: #f8fafc;
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    /* Кастомный скроллбар для панелей редактора и предпросмотра */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 10, 30, 0.5); }
+    ::-webkit-scrollbar-thumb { background: rgba(139, 92, 246, 0.45); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(167, 139, 250, 0.7); }
+
+    /* Анимация появления тост-уведомлений */
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(8px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .toast-anim { animation: toastIn 0.2s ease-out forwards; }
+  </style>
+</head>
+<body class="bg-[#090612] text-slate-100 antialiased selection:bg-violet-500/30 selection:text-violet-200">
+  <!-- Тост-уведомление вместо alert() -->
+  <div id="toastBox" class="fixed bottom-5 right-5 z-50 hidden toast-anim">
+    <div id="toastInner" class="px-4 py-2.5 rounded-2xl bg-slate-900/95 border border-violet-400/40 text-xs sm:text-sm font-medium text-violet-100 shadow-2xl backdrop-blur-md flex items-center gap-2">
+      <span id="toastText">Готово</span>
+    </div>
+  </div>
+
+  <!-- Модальное окно экспорта HTML / кода -->
+  <div id="exportModal" class="fixed inset-0 z-40 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-2xl rounded-3xl bg-[#120c24] border border-violet-500/30 shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base font-bold text-white">Экспорт готовой визитки Kl1ni VIZ</h3>
+          <p class="text-xs text-slate-400">Скачай автономный index.html или скопируй готовый код в один клик</p>
+        </div>
+        <button type="button" onclick="closeExportModal()" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 text-sm font-semibold">✕</button>
+      </div>
+      <div class="p-4 flex flex-wrap gap-2 border-b border-white/10 bg-black/20">
+        <button type="button" onclick="downloadStandaloneHtml()" class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-violet-950/50">
+          ⬇ Скачать index.html
+        </button>
+        <button type="button" onclick="copyGeneratedHtml()" class="px-4 py-2 rounded-xl bg-emerald-600/90 hover:bg-emerald-500 text-white text-xs sm:text-sm font-semibold">
+          📋 Копировать весь HTML-код
+        </button>
+        <button type="button" onclick="shareCurrentCard()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-200 text-xs sm:text-sm font-semibold">
+          🔗 Поделиться
+        </button>
+      </div>
+      <div class="p-4 overflow-auto flex-1">
+        <textarea id="exportCodeArea" readonly class="w-full h-72 rounded-2xl bg-[#080512] border border-white/10 p-3.5 text-xs font-mono text-violet-200 focus:outline-none"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- Верхняя панель конструктора Kl1ni VIZ -->
+  <header class="sticky top-0 z-30 border-b border-white/10 bg-[#0d081b]/90 backdrop-blur-xl">
+    <div class="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-violet-600/30 to-fuchsia-600/20 border border-violet-400/40 flex items-center justify-center text-violet-200 font-bold text-lg shadow-inner">
+          ◈
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white font-display">Kl1ni VIZ</h1>
+            <span class="px-2 py-0.5 text-[11px] font-semibold rounded-full bg-violet-500/15 text-violet-300 border border-violet-400/25">Конструктор</span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">Карманный конструктор визиток и мини-лендингов с живым предпросмотром и экспортом HTML</p>
+        </div>
+      </div>
+
+      <!-- Быстрые заготовки и действия -->
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="starterSelect" onchange="applyStarterPreset(this.value)" class="px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs sm:text-sm text-slate-200 focus:outline-none">
+          <option value="">Заготовки...</option>
+          <option value="creator">Креатор / Монтажёр</option>
+          <option value="dev">Разработчик / Игры</option>
+          <option value="expert">Мастер / Эксперт</option>
+          <option value="blank">С чистого листа</option>
+        </select>
+
+        <button type="button" onclick="openExportModal()" class="px-3.5 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-violet-950/50">
+          Экспорт HTML
+        </button>
+      </div>
+    </div>
+
+    <!-- Мобильный переключатель вкладок Редактор / Предпросмотр -->
+    <div class="lg:hidden grid grid-cols-2 border-t border-white/10 bg-[#0a0615]">
+      <button id="mobileTabEditor" type="button" onclick="setMobileTab('editor')" class="py-2.5 text-xs font-semibold text-violet-300 border-b-2 border-violet-400 bg-violet-500/10">
+        ✎ Редактор
+      </button>
+      <button id="mobileTabPreview" type="button" onclick="setMobileTab('preview')" class="py-2.5 text-xs font-semibold text-slate-400 border-b-2 border-transparent">
+        ◉ Предпросмотр
+      </button>
+    </div>
+  </header>
+
+  <!-- Основной двухколоночный workspace -->
+  <main class="max-w-[1440px] mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <!-- Левая колонка: Редактор (7 колонок на десктопе) -->
+    <section id="editorColumn" class="lg:col-span-7 space-y-4">
+      <!-- Вкладки разделов редактора -->
+      <div class="flex flex-wrap gap-1.5 p-1.5 rounded-2xl bg-[#120c24] border border-white/10">
+        <button type="button" data-edtab="profile" onclick="setEditorTab('profile')" class="ed-tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-violet-600/25 text-violet-200 border border-violet-400/30">
+          Профиль
+        </button>
+        <button type="button" data-edtab="blocks" onclick="setEditorTab('blocks')" class="ed-tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200">
+          Блоки и контент
+        </button>
+        <button type="button" data-edtab="design" onclick="setEditorTab('design')" class="ed-tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200">
+          Стиль и фон
+        </button>
+        <button type="button" data-edtab="projects" onclick="setEditorTab('projects')" class="ed-tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200">
+          Черновики и QR
+        </button>
+      </div>
+
+      <!-- ВКЛАДКА 1: ПРОФИЛЬ -->
+      <div id="panel-profile" class="ed-panel rounded-3xl bg-[#120c24] border border-white/10 p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-4">
+          <div class="flex items-center gap-3">
+            <img id="editorAvatarPreview" src="https://placehold.co/160x160/2e1065/f5f3ff?text=K1" alt="Аватар" onerror="this.src='https://placehold.co/160x160/2e1065/f5f3ff?text=K1'" class="w-16 h-16 rounded-2xl object-cover border border-violet-400/30 bg-violet-950/40 shrink-0" />
+            <div class="space-y-1.5">
+              <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-slate-200 cursor-pointer">
+                <span>Загрузить фото</span>
+                <input type="file" accept="image/*" onchange="handleAvatarUpload(event)" class="hidden" />
+              </label>
+              <button type="button" onclick="cyclePresetAvatar()" class="block text-[11px] text-violet-300 hover:text-violet-200">
+                Сменить эмодзи-аватар
+              </button>
+            </div>
+          </div>
+
+          <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Имя или название</label>
+              <input id="inpName" type="text" oninput="updateField('profile', 'name', this.value)" class="w-full px-3.5 py-2 rounded-xl bg-[#0b0717] border border-white/10 text-sm text-white focus:border-violet-400 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Роль / подзаголовок</label>
+              <input id="inpRole" type="text" oninput="updateField('profile', 'role', this.value)" class="w-full px-3.5 py-2 rounded-xl bg-[#0b0717] border border-white/10 text-sm text-white focus:border-violet-400 focus:outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Статус-бейдж</label>
+            <input id="inpBadge" type="text" oninput="updateField('profile', 'badge', this.value)" placeholder="Открыт к проектам" class="w-full px-3.5 py-2 rounded-xl bg-[#0b0717] border border-white/10 text-sm text-white focus:border-violet-400 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Telegram (@username или ссылка)</label>
+            <input id="inpTelegram" type="text" oninput="updateField('profile', 'telegram', this.value)" placeholder="@username" class="w-full px-3.5 py-2 rounded-xl bg-[#0b0717] border border-white/10 text-sm text-white focus:border-violet-400 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Почта / контакт (.vcf)</label>
+            <input id="inpEmail" type="text" oninput="updateField('profile', 'email', this.value)" placeholder="hello@example.com" class="w-full px-3.5 py-2 rounded-xl bg-[#0b0717] border border-white/10 text-sm text-white focus:border-violet-400 focus:outline-none" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Короткое био</label>
+          <textarea id="inpBio" rows="3" oninput="updateField('profile', 'bio', this.value)" class="w-full px-3.5 py-2.5 rounded-xl bg-[#0b0717] border border-white/10 text-sm text-white focus:border-violet-400 focus:outline-none"></textarea>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-4 pt-1">
+          <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+            <input id="chkVcf" type="checkbox" onchange="updateField('profile', 'showVcf', this.checked)" class="rounded accent-violet-500" />
+            <span>Кнопка «Сохранить контакт (.vcf)»</span>
+          </label>
+          <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+            <input id="chkThemeSwitch" type="checkbox" onchange="updateField('profile', 'allowVisitorThemeSwitch', this.checked)" class="rounded accent-violet-500" />
+            <span>Переключатель темы внутри визитки</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- ВКЛАДКА 2: БЛОКИ И КОНТЕНТ -->
+      <div id="panel-blocks" class="ed-panel hidden space-y-4">
+        <!-- Порядок и видимость блоков -->
+        <div class="rounded-3xl bg-[#120c24] border border-white/10 p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-bold text-white">Порядок и видимость блоков</h2>
+            <span class="text-[11px] text-slate-400">Двигай вверх/вниз или скрывай</span>
+          </div>
+          <div id="blockOrderList" class="space-y-2"></div>
+        </div>
+
+        <!-- Ссылки -->
+        <div class="rounded-3xl bg-[#120c24] border border-white/10 p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-white">Ссылки и кнопки</h2>
+            <button type="button" onclick="addLinkItem()" class="px-3 py-1.5 rounded-xl bg-violet-600/25 hover:bg-violet-600/35 border border-violet-400/30 text-xs font-semibold text-violet-200">
+              + Добавить ссылку
+            </button>
+          </div>
+          <div id="linksEditorList" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Проекты / услуги -->
+        <div class="rounded-3xl bg-[#120c24] border border-white/10 p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-bold text-white">Проекты и услуги</h2>
+            <div class="flex items-center gap-2">
+              <select id="projLayoutSelect" onchange="updateField('projectsLayout', null, this.value)" class="px-2.5 py-1.5 rounded-xl bg-[#0b0717] border border-white/10 text-xs text-slate-200">
+                <option value="stack">1 столбец</option>
+                <option value="grid">Сетка 2 колонки</option>
+                <option value="carousel">Карусель</option>
+              </select>
+              <button type="button" onclick="addProjectItem()" class="px-3 py-1.5 rounded-xl bg-violet-600/25 hover:bg-violet-600/35 border border-violet-400/30 text-xs font-semibold text-violet-200">
+                + Проект / услуга
+              </button>
+            </div>
+          </div>
+          <div id="projectsEditorList" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Мини-галерея -->
+        <div class="rounded-3xl bg-[#120c24] border border-white/10 p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-white">Мини-галерея работ</h2>
+            <button type="button" onclick="addGalleryItem()" class="px-3 py-1.5 rounded-xl bg-violet-600/25 hover:bg-violet-600/35 border border-violet-400/30 text-xs font-semibold text-violet-200">
+              + Кадр / карточка
+            </button>
+          </div>
+          <div id="galleryEditorList" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Ключевые цифры -->
+        <div class="rounded-3xl bg-[#120c24] border border-white/10 p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-white">Ключевые цифры</h2>
+            <button type="button" onclick="addStatItem()" class="px-3 py-1.5 rounded-xl bg-violet-600/25 hover:bg-violet-600/35 border border-violet-400/30 text-xs font-semibold text-violet-200">
+              + Показатель
+            </button>
+          </div>
+          <div id="statsEditorList" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Отзывы -->
+        <div class="rounded-3xl bg-[#120c24] border border-white/10 p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-white">Отзывы</h2>
+            <button type="button" onclick="addReviewItem()" class="px-3 py-1.5 rounded-xl bg-violet-600/25 hover:bg-violet-600/35 border border-violet-400/30 text-xs font-semibold text-violet-200">
+              + Отзыв
+            </button>
+          </div>
+          <div id="reviewsEditorList" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Калькулятор стоимости -->
+        <div class="rounded-3xl bg-[#120c24] border border-white/10 p-4 sm:p-5 space-y-3">
+          <h2 class="text-sm font-bold text-white">Мини-калькулятор стоимости</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Заголовок</label>
+              <input id="calcTitle" type="text" oninput="updateField('calculator', 'title', this.value)" class="w-full px-3 py-2 rounded-xl bg-[#0b0717] border border-white/10 text-xs text-white" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Базовая цена (₽)</label>
+              <input id="calcBase" type="number" min="100" step="100" oninput="updateField('calculator', 'basePrice', Number(this.value) || 0)" class="w-full px-3 py-2 rounded-xl bg-[#0b0717] border border-white/10 text-xs text-white" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Цена за ед. (₽)</label>
+              <input id="calcUnitPrice" type="number" min="50" step="50" oninput="updateField('calculator', 'unitPrice', Number(this.value) || 0)" class="w-full px-3 py-2 rounded-xl bg-[#0b0717] border border-white/10 text-xs text-white" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Подпись единицы (например: клипов, экранов, часов)</label>
+            <input id="calcUnitLabel" type="text" oninput="updateField('calculator', 'unitLabel', this.value)" class="w-full px-3 py-2 rounded-xl bg-[#0b0717] border border-white/10 text-xs text-white" />
+          </div>
+        </div>
+
+        <!-- FAQ -->
+        <div class="rounded-3xl bg-[#120c24] border border-white/10 p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-white">Частые вопросы (FAQ)</h2>
+            <button type="button" onclick="addFaqItem()" class="px-3 py-1.5 rounded-xl bg-violet-600/25 hover:bg-violet-600/35 border border-violet-400/30 text-xs font-semibold text-violet-200">
+              + Вопрос
+            </button>
+          </div>
+          <div id="faqEditorList" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Быстрая заявка -->
+        <div class="rounded-3xl bg-[#120c24] border border-white/10 p-4 sm:p-5 space-y-3">
+          <h2 class="text-sm font-bold text-white">Форма быстрой заявки</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Заголовок блока</label>
+              <input id="leadTitle" type="text" oninput="updateField('leadForm', 'title', this.value)" class="w-full px-3 py-2 rounded-xl bg-[#0b0717] border border-white/10 text-xs text-white" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Куда отправлять заявку</label>
+              <select id="leadChannel" onchange="updateField('leadForm', 'channel', this.value)" class="w-full px-3 py-2 rounded-xl bg-[#0b0717] border border-white/10 text-xs text-white">
+                <option value="telegram">Telegram (@username из профиля)</option>
+                <option value="email">Почта (email из профиля)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ВКЛАДКА 3: СТИЛЬ И ФОН -->
+      <div id="panel-design" class="ed-panel hidden rounded-3xl bg-[#120c24] border border-white/10 p-4 sm:p-5 space-y-5">
+        <div>
+          <label class="block text-xs text-slate-400 mb-2">Тема оформления</label>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button type="button" onclick="setTheme('violet-dark')" class="theme-chip px-3 py-2 rounded-xl bg-violet-950/60 border border-violet-400/40 text-xs font-semibold text-violet-100">
+              Фиолетовый нуар
+            </button>
+            <button type="button" onclick="setTheme('obsidian')" class="theme-chip px-3 py-2 rounded-xl bg-slate-900 border border-white/10 text-xs font-semibold text-slate-200">
+              Тёмный графит
+            </button>
+            <button type="button" onclick="setTheme('neon')" class="theme-chip px-3 py-2 rounded-xl bg-fuchsia-950/50 border border-fuchsia-400/30 text-xs font-semibold text-fuchsia-100">
+              Неон-клуб
+            </button>
+            <button type="button" onclick="setTheme('daylight')" class="theme-chip px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-slate-900">
+              Светлый студийный
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs text-slate-400 mb-2">Акцентный цвет в 1 клик</label>
+          <div class="flex flex-wrap gap-2.5">
+            <button type="button" onclick="setAccent('#8b5cf6')" class="w-8 h-8 rounded-full bg-violet-500 border-2 border-white/40" title="Фиолетовый"></button>
+            <button type="button" onclick="setAccent('#10b981')" class="w-8 h-8 rounded-full bg-emerald-500 border-2 border-white/20" title="Изумрудный"></button>
+            <button type="button" onclick="setAccent('#06b6d4')" class="w-8 h-8 rounded-full bg-cyan-500 border-2 border-white/20" title="Циан"></button>
+            <button type="button" onclick="setAccent('#ec4899')" class="w-8 h-8 rounded-full bg-pink-500 border-2 border-white/20" title="Розовый"></button>
+            <button type="button" onclick="setAccent('#f59e0b')" class="w-8 h-8 rounded-full bg-amber-500 border-2 border-white/20" title="Янтарный"></button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Шрифт визитки</label>
+            <select id="selFont" onchange="updateField('style', 'font', this.value)" class="w-full px-3 py-2 rounded-xl bg-[#0b0717] border border-white/10 text-xs text-white">
+              <option value="sans">Inter (чистый гротеск)</option>
+              <option value="display">Space Grotesk (акцентный)</option>
+              <option value="mono">JetBrains Mono (техно)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Стиль кнопок</label>
+            <select id="selBtnStyle" onchange="updateField('style', 'buttonStyle', this.value)" class="w-full px-3 py-2 rounded-xl bg-[#0b0717] border border-white/10 text-xs text-white">
+              <option value="solid">Сплошные</option>
+              <option value="outline">Контурные</option>
+              <option value="soft">Мягкие стеклянные</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Градиент фона: цвет 1</label>
+            <input id="bgColorA" type="color" oninput="updateField('style', 'bgA', this.value)" class="w-full h-10 rounded-xl bg-[#0b0717] border border-white/10 p-1 cursor-pointer" />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Градиент фона: цвет 2</label>
+            <input id="bgColorB" type="color" oninput="updateField('style', 'bgB', this.value)" class="w-full h-10 rounded-xl bg-[#0b0717] border border-white/10 p-1 cursor-pointer" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Скругление карточек (<span id="radiusVal">20</span>px)</label>
+            <input id="rngRadius" type="range" min="8" max="32" oninput="updateField('style', 'radius', Number(this.value)); document.getElementById('radiusVal').textContent=this.value;" class="w-full accent-violet-500" />
+          </div>
+          <div class="flex items-end">
+            <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer pb-2">
+              <input id="chkCompact" type="checkbox" onchange="updateField('style', 'compact', this.checked)" class="rounded accent-violet-500" />
+              <span>Компактные отступы</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- ВКЛАДКА 4: ЧЕРНОВИКИ, JSON И QR-КОД -->
+      <div id="panel-projects" class="ed-panel hidden rounded-3xl bg-[#120c24] border border-white/10 p-4 sm:p-5 space-y-5">
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-bold text-white">Сохранённые черновики (localStorage)</h2>
+            <div class="flex gap-2">
+              <input id="draftNameInput" type="text" placeholder="Название черновика..." class="px-3 py-1.5 rounded-xl bg-[#0b0717] border border-white/10 text-xs text-white w-40 sm:w-48" />
+              <button type="button" onclick="saveNamedDraft()" class="px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-xs font-semibold text-white">
+                Сохранить
+              </button>
+            </div>
+          </div>
+          <div id="draftsList" class="space-y-2"></div>
+        </div>
+
+        <div class="pt-4 border-t border-white/10 flex flex-wrap gap-2">
+          <button type="button" onclick="exportJsonConfig()" class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-200">
+            Экспорт .json
+          </button>
+          <label class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-200 cursor-pointer">
+            <span>Импорт .json</span>
+            <input type="file" accept=".json,application/json" onchange="importJsonConfig(event)" class="hidden" />
+          </label>
+        </div>
+
+        <div class="pt-4 border-t border-white/10 flex flex-col sm:flex-row items-center gap-4">
+          <img id="builderQrImg" src="https://placehold.co/160x160/ffffff/090612?text=QR" alt="QR-код" onerror="this.src='https://placehold.co/160x160/ffffff/090612?text=QR'" class="w-32 h-32 rounded-2xl bg-white p-2 shrink-0" />
+          <div class="space-y-2 text-center sm:text-left">
+            <h3 class="text-sm font-bold text-white">QR-код на визитку</h3>
+            <p class="text-xs text-slate-400">Укажи публичную ссылку на готовую визитку (после публикации), чтобы сгенерировать QR-код:</p>
+            <input id="inpPublicUrl" type="text" oninput="updateField('profile', 'publicUrl', this.value); refreshQrCode();" placeholder="https://example.com/vizitka" class="w-full px-3 py-2 rounded-xl bg-[#0b0717] border border-white/10 text-xs text-white" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Правая колонка: Живой предпросмотр (5 колонок на десктопе) -->
+    <aside id="previewColumn" class="lg:col-span-5 lg:sticky lg:top-20 space-y-3">
+      <div class="flex items-center justify-between px-1">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span class="text-xs font-semibold text-slate-300">Живой предпросмотр</span>
+        </div>
+        <div class="flex items-center gap-1 bg-[#120c24] border border-white/10 p-1 rounded-xl">
+          <button id="btnViewMobile" type="button" onclick="setPreviewFrame('mobile')" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-violet-600/30 text-violet-200">
+            Смартфон
+          </button>
+          <button id="btnViewWide" type="button" onclick="setPreviewFrame('wide')" class="px-2.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200">
+            Широкий
+          </button>
+        </div>
+      </div>
+
+      <!-- Контейнер предпросмотра -->
+      <div id="previewFrameOuter" class="mx-auto transition-all duration-200 max-w-[400px]">
+        <div id="liveCardSurface" class="rounded-[28px] border border-white/15 p-5 sm:p-6 shadow-2xl overflow-hidden transition-all duration-200">
+          <div id="liveCardContent"></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    // Ключи хранения в localStorage
+    const STORAGE_STATE_KEY = 'kl1ni_viz_current_state_v1';
+    const STORAGE_DRAFTS_KEY = 'kl1ni_viz_drafts_v1';
+
+    // Пресеты эмодзи-аватаров
+    const AVATAR_PRESETS = ['◈', '⚡', '🎮', '🎬', '🚀', '✦'];
+    let avatarPresetIdx = 0;
+
+    // Состояние конструктора по умолчанию
+    function createDefaultState() {
+      return {
+        theme: 'violet-dark',
+        projectsLayout: 'stack',
+        profile: {
+          name: 'Kl1ni Studio',
+          role: 'Монтаж • Сборка • Мини-продукты',
+          badge: 'Открыт к задачам',
+          bio: 'Собираю быстрые промо-страницы, визитки и клипы без лишнего шума. Пиши в Telegram — обсудим задачу за пару минут.',
+          avatar: 'https://placehold.co/160x160/2e1065/f5f3ff?text=K1',
+          telegram: '@kl1ni_dev',
+          email: 'hello@kl1ni.example',
+          publicUrl: 'https://kl1ni.example',
+          showVcf: true,
+          allowVisitorThemeSwitch: true
+        },
+        style: {
+          accent: '#8b5cf6',
+          font: 'sans',
+          buttonStyle: 'solid',
+          bgA: '#130926',
+          bgB: '#07040f',
+          radius: 20,
+          compact: false
+        },
+        blockOrder: [
+          { id: 'links', label: 'Ссылки и кнопки', visible: true },
+          { id: 'stats', label: 'Ключевые цифры', visible: true },
+          { id: 'projects', label: 'Проекты и услуги', visible: true },
+          { id: 'gallery', label: 'Мини-галерея', visible: true },
+          { id: 'calculator', label: 'Калькулятор стоимости', visible: true },
+          { id: 'reviews', label: 'Отзывы', visible: true },
+          { id: 'faq', label: 'Частые вопросы (FAQ)', visible: true },
+          { id: 'lead', label: 'Быстрая заявка', visible: true }
+        ],
+        links: [
+          { id: 'l1', label: 'Telegram-канал', url: 'https://t.me/kl1ni_dev', tag: 'Связь' },
+          { id: 'l2', label: 'Портфолио работ', url: 'https://example.com/portfolio', tag: 'Кейсы' }
+        ],
+        projects: [
+          { id: 'p1', title: 'Быстрый лендинг-визитка', desc: 'Адаптивная страница с контактами, блоками услуг и выгрузкой в HTML.', price: 'от 2 500 ₽' },
+          { id: 'p2', title: 'Пакет вертикальных клипов', desc: 'Нарезка, динамичный ритм и упаковка роликов под Reels / Shorts / TikTok.', price: 'от 3 000 ₽' }
+        ],
+        gallery: [
+          { id: 'g1', title: 'Сборка интерфейса', caption: 'Тёмная палитра и аккуратная сетка', image: 'https://placehold.co/480x300/24104b/ede9fe?text=Kl1ni+VIZ+UI' },
+          { id: 'g2', title: 'Мобильный экран', caption: 'Удобное чтение с телефона', image: 'https://placehold.co/480x300/1e1b4b/c7d2fe?text=Mobile+Card' }
+        ],
+        stats: [
+          { id: 's1', value: '45+', label: 'Запущенных страниц' },
+          { id: 's2', value: '24ч', label: 'Средний срок сборки' },
+          { id: 's3', value: '5.0★', label: 'Оценка клиентов' }
+        ],
+        reviews: [
+          { id: 'r1', author: 'Артём К.', role: 'Автор канала', text: 'Собрали аккуратную визитку за вечер — все ссылки и контакты в одном месте.' },
+          { id: 'r2', author: 'Марина С.', role: 'Продюсер', text: 'Удобно выгрузить готовый HTML-файл и сразу закинуть на хостинг.' }
+        ],
+        calculator: {
+          title: 'Примерный расчёт задачи',
+          basePrice: 1500,
+          unitPrice: 500,
+          unitLabel: 'доп. блоков / позиций',
+          unitsCount: 2
+        },
+        faq: [
+          { id: 'f1', q: 'Как быстро можно получить готовую страницу?', a: 'Базовая визитка собирается за 10–15 минут в конструкторе и выгружается в файл index.html.' },
+          { id: 'f2', q: 'Нужен ли сервер для работы готовой визитки?', a: 'Нет, готовый HTML-файл самодостаточен и открывается в браузере или на любом статическом хостинге.' }
+        ],
+        leadForm: {
+          title: 'Быстрая заявка',
+          channel: 'telegram'
+        }
+      };
+    }
+
+    let state = loadInitialState();
+    let visitorThemeOverride = null; // Позволяет посетителю визитки переключать тему внутри предпросмотра
+
+    // Показ тост-уведомления вместо alert()
+    function showToast(msg, isError = false) {
+      const box = document.getElementById('toastBox');
+      const inner = document.getElementById('toastInner');
+      const text = document.getElementById('toastText');
+      if (!box || !text || !inner) return;
+      text.textContent = msg;
+      inner.className = isError
+        ? 'px-4 py-2.5 rounded-2xl bg-rose-950/95 border border-rose-400/40 text-xs sm:text-sm font-medium text-rose-100 shadow-2xl backdrop-blur-md flex items-center gap-2'
+        : 'px-4 py-2.5 rounded-2xl bg-slate-900/95 border border-violet-400/40 text-xs sm:text-sm font-medium text-violet-100 shadow-2xl backdrop-blur-md flex items-center gap-2';
+      box.classList.remove('hidden');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        box.classList.add('hidden');
+      }, 2600);
+    }
+
+    // Экранирование HTML для безопасного рендеринга и экспорта
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Нормализация URL и @username
+    function normalizeUrl(raw) {
+      const val = String(raw || '').trim();
+      if (!val) return '#';
+      if (val.startsWith('https://') || val.startsWith('http://') || val.startsWith('mailto:') || val.startsWith('tel:')) {
+        return val;
+      }
+      if (val.startsWith('@')) {
+        return 'https://t.me/' + val.slice(1);
+      }
+      return 'https://' + val;
+    }
+
+    function normalizeTelegramHandle(raw) {
+      const val = String(raw || '').trim().replace(/^@/, '').replace(/^https?:\/\/t\.me\//i, '');
+      return val;
+    }
+
+    // Загрузка состояния из localStorage
+    function loadInitialState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_STATE_KEY);
+        if (!raw) return createDefaultState();
+        const parsed = JSON.parse(raw);
+        const base = createDefaultState();
+        return {
+          ...base,
+          ...parsed,
+          profile: { ...base.profile, ...(parsed.profile || {}) },
+          style: { ...base.style, ...(parsed.style || {}) },
+          calculator: { ...base.calculator, ...(parsed.calculator || {}) },
+          leadForm: { ...base.leadForm, ...(parsed.leadForm || {}) },
+          blockOrder: Array.isArray(parsed.blockOrder) && parsed.blockOrder.length ? parsed.blockOrder : base.blockOrder,
+          links: Array.isArray(parsed.links) ? parsed.links : base.links,
+          projects: Array.isArray(parsed.projects) ? parsed.projects : base.projects,
+          gallery: Array.isArray(parsed.gallery) ? parsed.gallery : base.gallery,
+          stats: Array.isArray(parsed.stats) ? parsed.stats : base.stats,
+          reviews: Array.isArray(parsed.reviews) ? parsed.reviews : base.reviews,
+          faq: Array.isArray(parsed.faq) ? parsed.faq : base.faq
+        };
+      } catch (err) {
+        return createDefaultState();
+      }
+    }
+
+    function persistState() {
+      try {
+        localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify(state));
+      } catch (err) {
+        // Игнорируем переполнение localStorage при больших картинках
+      }
+    }
+
+    // Обновление поля состояния
+    function updateField(section, key, value) {
+      try {
+        if (key === null) {
+          state[section] = value;
+        } else if (state[section] && typeof state[section] === 'object') {
+          state[section][key] = value;
+        }
+        if (section === 'profile' && key === 'avatar') {
+          const prevImg = document.getElementById('editorAvatarPreview');
+          if (prevImg) prevImg.src = value || 'https://placehold.co/160x160/2e1065/f5f3ff?text=K1';
+        }
+        persistState();
+        renderPreview();
+      } catch (err) {
+        showToast('Ошибка обновления поля', true);
+      }
+    }
+
+    function setTheme(themeName) {
+      state.theme = themeName;
+      visitorThemeOverride = null;
+      persistState();
+      renderPreview();
+    }
+
+    function setAccent(hex) {
+      state.style.accent = hex;
+      persistState();
+      renderPreview();
+    }
+
+    // Загрузка аватара с устройства
+    function handleAvatarUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      if (file.size > 1.5 * 1024 * 1024) {
+        showToast('Файл великоват (лучше до 1.5 МБ)', true);
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          updateField('profile', 'avatar', reader.result);
+          showToast('Аватар обновлён');
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function cyclePresetAvatar() {
+      avatarPresetIdx = (avatarPresetIdx + 1) % AVATAR_PRESETS.length;
+      const sym = AVATAR_PRESETS[avatarPresetIdx];
+      const svgData = `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><rect width='100%' height='100%' rx='36' fill='%232e1065'/><text x='50%' y='56%' dominant-baseline='middle' text-anchor='middle' font-size='72' fill='%23f5f3ff'>${encodeURIComponent(sym)}</text></svg>`;
+      updateField('profile', 'avatar', svgData);
+    }
+
+    // Стартовые заготовки
+    function applyStarterPreset(preset) {
+      if (!preset) return;
+      const next = createDefaultState();
+      if (preset === 'creator') {
+        next.profile.name = 'Kl1ni Clips';
+        next.profile.role = 'Вертикальный монтаж • Reels / Shorts / TikTok';
+        next.profile.badge = 'Беру заказы';
+        next.profile.bio = 'Нарезаю динамичные ролики, подбираю хуки и упаковываю видео под удержание.';
+      } else if (preset === 'dev') {
+        next.profile.name = 'Kl1ni Lab';
+        next.profile.role = 'Веб-прототипы • Игровые механики • Инструменты';
+        next.profile.badge = 'В разработке';
+        next.profile.bio = 'Создаю интерактивные веб-приложения, мини-игры и утилиты с быстрым запуском в браузере.';
+      } else if (preset === 'expert') {
+        next.profile.name = 'Студия «Точка»';
+        next.profile.role = 'Консультации • Аудит • Сопровождение';
+        next.profile.badge = 'Запись открыта';
+        next.profile.bio = 'Помогаем навести порядок в процессах, упаковке и запуске цифровых продуктов.';
+      } else if (preset === 'blank') {
+        next.profile.name = 'Новая визитка';
+        next.profile.role = 'Подзаголовок';
+        next.profile.badge = '';
+        next.profile.bio = '';
+        next.links = [];
+        next.projects = [];
+        next.gallery = [];
+        next.stats = [];
+        next.reviews = [];
+        next.faq = [];
+      }
+      state = next;
+      visitorThemeOverride = null;
+      persistState();
+      syncEditorInputsFromState();
+      renderAllEditors();
+      renderPreview();
+      showToast('Применена заготовка');
+      document.getElementById('starterSelect').value = '';
+    }
+
+    // Переключение вкладок редактора
+    function setEditorTab(tabName) {
+      document.querySelectorAll('.ed-panel').forEach(el => el.classList.add('hidden'));
+      const activePanel = document.getElementById('panel-' + tabName);
+      if (activePanel) activePanel.classList.remove('hidden');
+
+      document.querySelectorAll('.ed-tab-btn').forEach(btn => {
+        const isActive = btn.getAttribute('data-edtab') === tabName;
+        btn.className = isActive
+          ? 'ed-tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-violet-600/25 text-violet-200 border border-violet-400/30'
+          : 'ed-tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-medium text-slate-400 hover:text-slate-200';
+      });
+      if (tabName === 'projects') {
+        renderDraftsList();
+        refreshQrCode();
+      }
+    }
+
+    // Переключение колонок на мобильном экране
+    function setMobileTab(mode) {
+      const edCol = document.getElementById('editorColumn');
+      const prCol = document.getElementById('previewColumn');
+      const tEd = document.getElementById('mobileTabEditor');
+      const tPr = document.getElementById('mobileTabPreview');
+      if (mode === 'preview') {
+        edCol.classList.add('hidden');
+        prCol.classList.remove('hidden');
+        tPr.className = 'py-2.5 text-xs font-semibold text-violet-300 border-b-2 border-violet-400 bg-violet-500/10';
+        tEd.className = 'py-2.5 text-xs font-semibold text-slate-400 border-b-2 border-transparent';
+      } else {
+        prCol.classList.add('hidden');
+        edCol.classList.remove('hidden');
+        tEd.className = 'py-2.5 text-xs font-semibold text-violet-300 border-b-2 border-violet-400 bg-violet-500/10';
+        tPr.className = 'py-2.5 text-xs font-semibold text-slate-400 border-b-2 border-transparent';
+      }
+    }
+
+    // Переключение ширины предпросмотра (смартфон / широкий)
+    function setPreviewFrame(mode) {
+      const outer = document.getElementById('previewFrameOuter');
+      const bMob = document.getElementById('btnViewMobile');
+      const bWide = document.getElementById('btnViewWide');
+      if (mode === 'wide') {
+        outer.className = 'w-full transition-all duration-200';
+        bWide.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-violet-600/30 text-violet-200';
+        bMob.className = 'px-2.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200';
+      } else {
+        outer.className = 'mx-auto transition-all duration-200 max-w-[400px]';
+        bMob.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-violet-600/30 text-violet-200';
+        bWide.className = 'px-2.5 py-1 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200';
+      }
+    }
+
+    // Синхронизация статических полей ввода со state
+    function syncEditorInputsFromState() {
+      const setVal = (id, v) => {
+        const el = document.getElementById(id);
+        if (el) el.value = v ?? '';
+      };
+      const setChk = (id, v) => {
+        const el = document.getElementById(id);
+        if (el) el.checked = Boolean(v);
+      };
+
+      setVal('inpName', state.profile.name);
+      setVal('inpRole', state.profile.role);
+      setVal('inpBadge', state.profile.badge);
+      setVal('inpTelegram', state.profile.telegram);
+      setVal('inpEmail', state.profile.email);
+      setVal('inpBio', state.profile.bio);
+      setVal('inpPublicUrl', state.profile.publicUrl);
+      setChk('chkVcf', state.profile.showVcf);
+      setChk('chkThemeSwitch', state.profile.allowVisitorThemeSwitch);
+
+      const prevImg = document.getElementById('editorAvatarPreview');
+      if (prevImg) prevImg.src = state.profile.avatar || 'https://placehold.co/160x160/2e1065/f5f3ff?text=K1';
+
+      setVal('projLayoutSelect', state.projectsLayout);
+      setVal('calcTitle', state.calculator.title);
+      setVal('calcBase', state.calculator.basePrice);
+      setVal('calcUnitPrice', state.calculator.unitPrice);
+      setVal('calcUnitLabel', state.calculator.unitLabel);
+
+      setVal('leadTitle', state.leadForm.title);
+      setVal('leadChannel', state.leadForm.channel);
+
+      setVal('selFont', state.style.font);
+      setVal('selBtnStyle', state.style.buttonStyle);
+      setVal('bgColorA', state.style.bgA);
+      setVal('bgColorB', state.style.bgB);
+      setVal('rngRadius', state.style.radius);
+      const radLabel = document.getElementById('radiusVal');
+      if (radLabel) radLabel.textContent = String(state.style.radius);
+      setChk('chkCompact', state.style.compact);
+    }
+
+    // Управление порядком и видимостью блоков
+    function moveBlock(index, delta) {
+      const target = index + delta;
+      if (target < 0 || target >= state.blockOrder.length) return;
+      const copy = [...state.blockOrder];
+      const [item] = copy.splice(index, 1);
+      copy.splice(target, 0, item);
+      state.blockOrder = copy;
+      persistState();
+      renderBlockOrderEditor();
+      renderPreview();
+    }
+
+    function toggleBlockVisible(index) {
+      if (!state.blockOrder[index]) return;
+      state.blockOrder[index].visible = !state.blockOrder[index].visible;
+      persistState();
+      renderBlockOrderEditor();
+      renderPreview();
+    }
+
+    function renderBlockOrderEditor() {
+      const wrap = document.getElementById('blockOrderList');
+      if (!wrap) return;
+      wrap.innerHTML = state.blockOrder.map((blk, idx) => `
+        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-[#0b0717] border border-white/10">
+          <div class="flex items-center gap-2.5">
+            <input type="checkbox" ${blk.visible ? 'checked' : ''} onchange="toggleBlockVisible(${idx})" class="rounded accent-violet-500 cursor-pointer" />
+            <span class="text-xs sm:text-sm font-medium ${blk.visible ? 'text-slate-200' : 'text-slate-500 line-through'}">${escapeHtml(blk.label)}</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <button type="button" onclick="moveBlock(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} class="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 disabled:opacity-30 text-xs">↑</button>
+            <button type="button" onclick="moveBlock(${idx}, 1)" ${idx === state.blockOrder.length - 1 ? 'disabled' : ''} class="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 disabled:opacity-30 text-xs">↓</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // CRUD и дублирование для ссылок
+    function addLinkItem() {
+      state.links.push({ id: 'l_' + Date.now(), label: 'Новая ссылка', url: 'https://example.com', tag: 'Ссылка' });
+      persistState();
+      renderLinksEditor();
+      renderPreview();
+    }
+    function duplicateLinkItem(idx) {
+      const src = state.links[idx];
+      if (!src) return;
+      state.links.splice(idx + 1, 0, { ...src, id: 'l_' + Date.now() });
+      persistState();
+      renderLinksEditor();
+      renderPreview();
+    }
+    function removeLinkItem(idx) {
+      state.links.splice(idx, 1);
+      persistState();
+      renderLinksEditor();
+      renderPreview();
+    }
+    function renderLinksEditor() {
+      const wrap = document.getElementById('linksEditorList');
+      if (!wrap) return;
+      wrap.innerHTML = state.links.map((item, idx) => `
+        <div class="p-3 rounded-2xl bg-[#0b0717] border border-white/10 space-y-2">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <input type="text" value="${escapeHtml(item.label)}" placeholder="Название" oninput="state.links[${idx}].label=this.value; persistState(); renderPreview();" class="px-3 py-1.5 rounded-xl bg-[#120c24] border border-white/10 text-xs text-white" />
+            <input type="text" value="${escapeHtml(item.url)}" placeholder="https:// или @username" oninput="state.links[${idx}].url=this.value; persistState(); renderPreview();" class="px-3 py-1.5 rounded-xl bg-[#120c24] border border-white/10 text-xs text-white" />
+            <input type="text" value="${escapeHtml(item.tag || '')}" placeholder="Метка" oninput="state.links[${idx}].tag=this.value; persistState(); renderPreview();" class="px-3 py-1.5 rounded-xl bg-[#120c24] border border-white/10 text-xs text-white" />
+          </div>
+          <div class="flex justify-end gap-1.5">
+            <button type="button" onclick="duplicateLinkItem(${idx})" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-slate-300" title="Дублировать">⧉</button>
+            <button type="button" onclick="removeLinkItem(${idx})" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-xs text-rose-300">Удалить</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // CRUD и дублирование для проектов
+    function addProjectItem() {
+      state.projects.push({ id: 'p_' + Date.now(), title: 'Новый проект', desc: 'Краткое описание результата и формата работы.', price: 'от 1 500 ₽' });
+      persistState();
+      renderProjectsEditor();
+      renderPreview();
+    }
+    function duplicateProjectItem(idx) {
+      const src = state.projects[idx];
+      if (!src) return;
+      state.projects.splice(idx + 1, 0, { ...src, id: 'p_' + Date.now() });
+      persistState();
+      renderProjectsEditor();
+      renderPreview();
+    }
+    function removeProjectItem(idx) {
+      state.projects.splice(idx, 1);
+      persistState();
+      renderProjectsEditor();
+      renderPreview();
+    }
+    function renderProjectsEditor() {
+      const wrap = document.getElementById('projectsEditorList');
+      if (!wrap) return;
+      wrap.innerHTML = state.projects.map((item, idx) => `
+        <div class="p-3 rounded-2xl bg-[#0b0717] border border-white/10 space-y-2">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input type="text" value="${escapeHtml(item.title)}" placeholder="Название" oninput="state.projects[${idx}].title=this.value; persistState(); renderPreview();" class="px-3 py-1.5 rounded-xl bg-[#120c24] border border-white/10 text-xs text-white" />
+            <input type="text" value="${escapeHtml(item.price || '')}" placeholder="Цена / срок" oninput="state.projects[${idx}].price=this.value; persistState(); renderPreview();" class="px-3 py-1.5 rounded-xl bg-[#120c24] border border-white/10 text-xs text-white" />
+          </div>
+          <input type="text" value="${escapeHtml(item.desc || '')}" placeholder="Описание" oninput="state.projects[${idx}].desc=this.value; persistState(); renderPreview();" class="w-full px-3 py-1.5 rounded-xl bg-[#120c24] border border-white/10 text-xs text-white" />
+          <div class="flex justify-end gap-1.5">
+            <button type="button" onclick="duplicateProjectItem(${idx})" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-slate-300" title="Дублировать">⧉</button>
+            <button type="button" onclick="removeProjectItem(${idx})" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-xs text-rose-300">Удалить</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // CRUD для мини-галереи
+    function addGalleryItem() {
+      state.gallery.push({
+        id: 'g_' + Date.now(),
+        title: 'Пример работы',
+        caption: 'Короткая подпись к кадру',
+        image: 'https://placehold.co/480x300/2e1065/f5f3ff?text=Preview'
+      });
+      persistState();
+      renderGalleryEditor();
+      renderPreview();
+    }
+    function removeGalleryItem(idx) {
+      state.gallery.splice(idx, 1);
+      persistState();
+      renderGalleryEditor();
+      renderPreview();
+    }
+    function renderGalleryEditor() {
+      const wrap = document.getElementById('galleryEditorList');
+      if (!wrap) return;
+      wrap.innerHTML = state.gallery.map((item, idx) => `
+        <div class="p-3 rounded-2xl bg-[#0b0717] border border-white/10 space-y-2">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input type="text" value="${escapeHtml(item.title)}" placeholder="Заголовок" oninput="state.gallery[${idx}].title=this.value; persistState(); renderPreview();" class="px-3 py-1.5 rounded-xl bg-[#120c24] border border-white/10 text-xs text-white" />
+            <input type="text" value="${escapeHtml(item.caption || '')}" placeholder="Подпись" oninput="state.gallery[${idx}].caption=this.value; persistState(); renderPreview();" class="px-3 py-1.5 rounded-xl bg-[#120c24] border border-white/10 text-xs text-white" />
+          </div>
+          <div class="flex gap-2">
+            <input type="text" value="${escapeHtml(item.image)}" placeholder="Ссылка на картинку" oninput="state.gallery[${idx}].image=this.value; persistState(); renderPreview();" class="flex-1 px-3 py-1.5 rounded-xl bg-[#120c24] border border-white/10 text-xs text-white" />
+            <button type="button" onclick="removeGalleryItem(${idx})" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-xs text-rose-300">Удалить</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // CRUD для цифр
+    function addStatItem() {
+      state.stats.push({ id: 's_' + Date.now(), value: '100%', label: 'Новый показатель' });
+      persistState();
+      renderStatsEditor();
+      renderPreview();
+    }
+    function removeStatItem(idx) {
+      state.stats.splice(idx, 1);
+      persistState();
+      renderStatsEditor();
+      renderPreview();
+    }
+    function renderStatsEditor() {
+      const wrap = document.getElementById('statsEditorList');
+      if (!wrap) return;
+      wrap.innerHTML = state.stats.map((item, idx) => `
+        <div class="flex flex-col sm:flex-row gap-2 p-2.5 rounded-2xl bg-[#0b0717] border border-white/10">
+          <input type="text" value="${escapeHtml(item.value)}" placeholder="Значение" oninput="state.stats[${idx}].value=this.value; persistState(); renderPreview();" class="sm:w-28 px-3 py-1.5 rounded-xl bg-[#120c24] border border-white/10 text-xs text-white font-semibold" />
+          <input type="text" value="${escapeHtml(item.label)}" placeholder="Подпись" oninput="state.stats[${idx}].label=this.value; persistState(); renderPreview();" class="flex-1 px-3 py-1.5 rounded-xl bg-[#120c24] border border-white/10 text-xs text-white" />
+          <button type="button" onclick="removeStatItem(${idx})" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-xs text-rose-300">Удалить</button>
+        </div>
+      `).join('');
+    }
+
+    // CRUD для отзывов
+    function addReviewItem() {
+      state.reviews.push({ id: 'r_' + Date.now(), author: 'Имя клиента', role: 'Роль / проект', text: 'Отличный результат, всё по делу и вовремя.' });
+      persistState();
+      renderReviewsEditor();
+      renderPreview();
+    }
+    function removeReviewItem(idx) {
+      state.reviews.splice(idx, 1);
+      persistState();
+      renderReviewsEditor();
+      renderPreview();
+    }
+    function renderReviewsEditor() {
+      const wrap = document.getElementById('reviewsEditorList');
+      if (!wrap) return;
+      wrap.innerHTML = state.reviews.map((item, idx) => `
+        <div class="p-3 rounded-2xl bg-[#0b0717] border border-white/10 space-y-2">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input type="text" value="${escapeHtml(item.author)}" placeholder="Имя" oninput="state.reviews[${idx}].author=this.value; persistState(); renderPreview();" class="px-3 py-1.5 rounded-xl bg-[#120c24] border border-white/10 text-xs text-white" />
+            <input type="text" value="${escapeHtml(item.role || '')}" placeholder="Роль" oninput="state.reviews[${idx}].role=this.value; persistState(); renderPreview();" class="px-3 py-1.5 rounded-xl bg-[#120c24] border border-white/10 text-xs text-white" />
+          </div>
+          <div class="flex gap-2">
+            <input type="text" value="${escapeHtml(item.text)}" placeholder="Текст отзыва" oninput="state.reviews[${idx}].text=this.value; persistState(); renderPreview();" class="flex-1 px-3 py-1.5 rounded-xl bg-[#120c24] border border-white/10 text-xs text-white" />
+            <button type="button" onclick="removeReviewItem(${idx})" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-xs text-rose-300">Удалить</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // CRUD для FAQ
+    function addFaqItem() {
+      state.faq.push({ id: 'f_' + Date.now(), q: 'Новый вопрос?', a: 'Подробный и понятный ответ.' });
+      persistState();
+      renderFaqEditor();
+      renderPreview();
+    }
+    function removeFaqItem(idx) {
+      state.faq.splice(idx, 1);
+      persistState();
+      renderFaqEditor();
+      renderPreview();
+    }
+    function renderFaqEditor() {
+      const wrap = document.getElementById('faqEditorList');
+      if (!wrap) return;
+      wrap.innerHTML = state.faq.map((item, idx) => `
+        <div class="p-3 rounded-2xl bg-[#0b0717] border border-white/10 space-y-2">
+          <input type="text" value="${escapeHtml(item.q)}" placeholder="Вопрос" oninput="state.faq[${idx}].q=this.value; persistState(); renderPreview();" class="w-full px-3 py-1.5 rounded-xl bg-[#120c24] border border-white/10 text-xs text-white font-medium" />
+          <div class="flex gap-2">
+            <input type="text" value="${escapeHtml(item.a)}" placeholder="Ответ" oninput="state.faq[${idx}].a=this.value; persistState(); renderPreview();" class="flex-1 px-3 py-1.5 rounded-xl bg-[#120c24] border border-white/10 text-xs text-white" />
+            <button type="button" onclick="removeFaqItem(${idx})" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-xs text-rose-300">Удалить</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderAllEditors() {
+      renderBlockOrderEditor();
+      renderLinksEditor();
+      renderProjectsEditor();
+      renderGalleryEditor();
+      renderStatsEditor();
+      renderReviewsEditor();
+      renderFaqEditor();
+    }
+
+    // Черновики в localStorage
+    function getDrafts() {
+      try {
+        const raw = localStorage.getItem(STORAGE_DRAFTS_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch (err) {
+        return [];
+      }
+    }
+
+    function saveNamedDraft() {
+      const nameInp = document.getElementById('draftNameInput');
+      const title = (nameInp && nameInp.value.trim()) || state.profile.name || 'Черновик';
+      const drafts = getDrafts();
+      drafts.unshift({
+        id: 'draft_' + Date.now(),
+        title,
+        updatedAt: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }),
+        data: JSON.parse(JSON.stringify(state))
+      });
+      try {
+        localStorage.setItem(STORAGE_DRAFTS_KEY, JSON.stringify(drafts.slice(0, 12)));
+        if (nameInp) nameInp.value = '';
+        renderDraftsList();
+        showToast('Черновик сохранён');
+      } catch (err) {
+        showToast('Не удалось сохранить черновик', true);
+      }
+    }
+
+    function loadDraftById(id) {
+      const found = getDrafts().find(d => d.id === id);
+      if (!found || !found.data) return;
+      state = { ...createDefaultState(), ...found.data };
+      visitorThemeOverride = null;
+      persistState();
+      syncEditorInputsFromState();
+      renderAllEditors();
+      renderPreview();
+      showToast('Черновик загружен');
+    }
+
+    function deleteDraftById(id) {
+      const next = getDrafts().filter(d => d.id !== id);
+      localStorage.setItem(STORAGE_DRAFTS_KEY, JSON.stringify(next));
+      renderDraftsList();
+      showToast('Черновик удалён');
+    }
+
+    function renderDraftsList() {
+      const wrap = document.getElementById('draftsList');
+      if (!wrap) return;
+      const drafts = getDrafts();
+      if (!drafts.length) {
+        wrap.innerHTML = '<p class="text-xs text-slate-500">Сохранённых черновиков пока нет.</p>';
+        return;
+      }
+      wrap.innerHTML = drafts.map(d => `
+        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-[#0b0717] border border-white/10">
+          <div>
+            <div class="text-xs font-semibold text-slate-200">${escapeHtml(d.title)}</div>
+            <div class="text-[11px] text-slate-500">${escapeHtml(d.updatedAt || '')}</div>
+          </div>
+          <div class="flex gap-1.5">
+            <button type="button" onclick="loadDraftById('${escapeHtml(d.id)}')" class="px-2.5 py-1 rounded-lg bg-violet-600/25 hover:bg-violet-600/40 text-xs text-violet-200 font-medium">Открыть</button>
+            <button type="button" onclick="deleteDraftById('${escapeHtml(d.id)}')" class="px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-xs text-rose-300">✕</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Экспорт и импорт JSON
+    function exportJsonConfig() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'kl1ni-viz-config.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      showToast('Конфиг .json скачан');
+    }
+
+    function importJsonConfig(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result || '{}'));
+          state = { ...createDefaultState(), ...parsed };
+          visitorThemeOverride = null;
+          persistState();
+          syncEditorInputsFromState();
+          renderAllEditors();
+          renderPreview();
+          showToast('Конфиг .json импортирован');
+        } catch (err) {
+          showToast('Некорректный JSON-файл', true);
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    // Обновление QR-кода через внешний сервис с надёжным fallback
+    function refreshQrCode() {
+      const img = document.getElementById('builderQrImg');
+      if (!img) return;
+      const targetUrl = (state.profile.publicUrl || 'https://kl1ni.example').trim();
+      img.src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=4&data=${encodeURIComponent(targetUrl)}`;
+    }
+
+    // Скачивание .vcf контакта
+    function downloadVcfContact() {
+      const fullName = state.profile.name || 'Контакт';
+      const org = state.profile.role || '';
+      const email = state.profile.email || '';
+      const tg = normalizeTelegramHandle(state.profile.telegram);
+      const url = normalizeUrl(state.profile.publicUrl || (tg ? 'https://t.me/' + tg : ''));
+      const note = (state.profile.bio || '').replace(/\r?\n/g, ' ');
+
+      const vcard = [
+        'BEGIN:VCARD',
+        'VERSION:3.0',
+        `FN:${fullName}`,
+        org ? `ORG:${org}` : '',
+        email ? `EMAIL;TYPE=INTERNET:${email}` : '',
+        url && url !== '#' ? `URL:${url}` : '',
+        note ? `NOTE:${note}` : '',
+        'END:VCARD'
+      ].filter(Boolean).join('\r\n');
+
+      const blob = new Blob([vcard], { type: 'text/vcard;charset=utf-8' });
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = `${fullName.replace(/[^a-zA-Zа-яА-Я0-9_-]+/g, '_') || 'contact'}.vcf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+      showToast('Контакт .vcf сформирован');
+    }
+
+    // Вспомогательные вычисления палитры активной темы
+    function getActivePalette() {
+      const theme = visitorThemeOverride || state.theme || 'violet-dark';
+      const accent = state.style.accent || '#8b5cf6';
+      const isLight = theme === 'daylight';
+      const isNeon = theme === 'neon';
+
+      const surfaceBg = isLight
+        ? 'linear-gradient(165deg, #fffbeb 0%, #f8fafc 100%)'
+        : isNeon
+          ? `linear-gradient(165deg, ${state.style.bgA || '#1a072b'} 0%, ${state.style.bgB || '#090312'} 100%)`
+          : `linear-gradient(165deg, ${state.style.bgA || '#130926'} 0%, ${state.style.bgB || '#07040f'} 100%)`;
+
+      const textMain = isLight ? '#0f172a' : '#f8fafc';
+      const textMuted = isLight ? '#475569' : '#94a3b8';
+      const cardSubBg = isLight ? 'rgba(15, 23, 42, 0.04)' : 'rgba(255, 255, 255, 0.045)';
+      const cardBorder = isLight ? 'rgba(15, 23, 42, 0.10)' : 'rgba(255, 255, 255, 0.10)';
+
+      return { theme, accent, isLight, isNeon, surfaceBg, textMain, textMuted, cardSubBg, cardBorder };
+    }
+
+    function getFontClass() {
+      if (state.style.font === 'display') return 'font-display';
+      if (state.style.font === 'mono') return 'font-mono';
+      return 'font-sans';
+    }
+
+    // Рендеринг блока по его ID
+    function renderBlockHtml(blockId, pal) {
+      const r = Number(state.style.radius || 20);
+      const subStyle = `border-radius:${Math.max(10, r - 4)}px; background:${pal.cardSubBg}; border:1px solid ${pal.cardBorder};`;
+
+      if (blockId === 'links') {
+        if (!state.links.length) return '';
+        const items = state.links.map(l => {
+          const href = escapeHtml(normalizeUrl(l.url));
+          const btnStyle = state.style.buttonStyle === 'outline'
+            ? `border-radius:${Math.max(10, r - 6)}px; border:1px solid ${pal.accent}; background:transparent; color:${pal.textMain};`
+            : state.style.buttonStyle === 'soft'
+              ? `border-radius:${Math.max(10, r - 6)}px; background:${pal.accent}24; border:1px solid ${pal.accent}55; color:${pal.textMain};`
+              : `border-radius:${Math.max(10, r - 6)}px; background:${pal.accent}; color:#ffffff;`;
+
+          return `
+            <a href="${href}" target="_blank" rel="noopener noreferrer" style="${btnStyle}" class="w-full px-4 py-2.5 text-xs sm:text-sm font-semibold flex items-center justify-between gap-2 transition hover:opacity-95">
+              <span>${escapeHtml(l.label || 'Ссылка')}</span>
+              ${l.tag ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-black/20">${escapeHtml(l.tag)}</span>` : '<span>↗</span>'}
+            </a>
+          `;
+        }).join('');
+        return `<div class="space-y-2">${items}</div>`;
+      }
+
+      if (blockId === 'stats') {
+        if (!state.stats.length) return '';
+        const cols = state.stats.length === 1 ? 'grid-cols-1' : state.stats.length === 2 ? 'grid-cols-2' : 'grid-cols-3';
+        return `
+          <div class="grid ${cols} gap-2">
+            ${state.stats.map(s => `
+              <div style="${subStyle}" class="p-3 text-center">
+                <div style="color:${pal.accent};" class="text-base sm:text-lg font-extrabold">${escapeHtml(s.value)}</div>
+                <div style="color:${pal.textMuted};" class="text-[11px] mt-0.5 leading-snug">${escapeHtml(s.label)}</div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      if (blockId === 'projects') {
+        if (!state.projects.length) return '';
+        const layout = state.projectsLayout || 'stack';
+        const wrapClass = layout === 'grid'
+          ? 'grid grid-cols-1 sm:grid-cols-2 gap-2.5'
+          : layout === 'carousel'
+            ? 'flex gap-2.5 overflow-x-auto pb-1'
+            : 'space-y-2.5';
+        const cardWidth = layout === 'carousel' ? 'min-w-[230px] shrink-0' : '';
+
+        return `
+          <div class="space-y-2">
+            <div style="color:${pal.textMuted};" class="text-[11px] font-semibold uppercase tracking-wider">Проекты и услуги</div>
+            <div class="${wrapClass}">
+              ${state.projects.map(p => `
+                <div style="${subStyle}" class="p-3.5 ${cardWidth} space-y-1">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="text-xs sm:text-sm font-bold">${escapeHtml(p.title)}</div>
+                    ${p.price ? `<span style="color:${pal.accent};" class="text-xs font-bold shrink-0">${escapeHtml(p.price)}</span>` : ''}
+                  </div>
+                  ${p.desc ? `<p style="color:${pal.textMuted};" class="text-xs leading-relaxed">${escapeHtml(p.desc)}</p>` : ''}
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      if (blockId === 'gallery') {
+        if (!state.gallery.length) return '';
+        return `
+          <div class="space-y-2">
+            <div style="color:${pal.textMuted};" class="text-[11px] font-semibold uppercase tracking-wider">Галерея</div>
+            <div class="flex gap-2.5 overflow-x-auto pb-1">
+              ${state.gallery.map(g => `
+                <div style="${subStyle}" class="min-w-[190px] max-w-[210px] shrink-0 overflow-hidden">
+                  <img src="${escapeHtml(g.image)}" alt="${escapeHtml(g.title)}" onerror="this.src='https://placehold.co/480x300/2e1065/f5f3ff?text=Card'" class="w-full h-24 object-cover bg-black/20" />
+                  <div class="p-2.5">
+                    <div class="text-xs font-semibold truncate">${escapeHtml(g.title)}</div>
+                    ${g.caption ? `<div style="color:${pal.textMuted};" class="text-[11px] truncate">${escapeHtml(g.caption)}</div>` : ''}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      if (blockId === 'calculator') {
+        const calc = state.calculator || {};
+        const units = Math.max(0, Number(calc.unitsCount ?? 1));
+        const total = (Number(calc.basePrice) || 0) + units * (Number(calc.unitPrice) || 0);
+        return `
+          <div style="${subStyle}" class="p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs sm:text-sm font-bold">${escapeHtml(calc.title || 'Калькулятор стоимости')}</span>
+              <span style="color:${pal.accent};" class="text-sm font-extrabold">${total.toLocaleString('ru-RU')} ₽</span>
+            </div>
+            <div class="flex items-center justify-between gap-3 text-xs">
+              <span style="color:${pal.textMuted};">${escapeHtml(calc.unitLabel || 'позиций')}: <strong style="color:${pal.textMain};">${units}</strong></span>
+              <input type="range" min="0" max="15" value="${units}" oninput="state.calculator.unitsCount=Number(this.value); persistState(); renderPreview();" style="accent-color:${pal.accent};" class="w-32 cursor-pointer" />
+            </div>
+          </div>
+        `;
+      }
+
+      if (blockId === 'reviews') {
+        if (!state.reviews.length) return '';
+        return `
+          <div class="space-y-2">
+            <div style="color:${pal.textMuted};" class="text-[11px] font-semibold uppercase tracking-wider">Отзывы</div>
+            <div class="space-y-2">
+              ${state.reviews.map(rv => `
+                <div style="${subStyle}" class="p-3 space-y-1">
+                  <p class="text-xs leading-relaxed">«${escapeHtml(rv.text)}»</p>
+                  <div style="color:${pal.textMuted};" class="text-[11px] font-medium">${escapeHtml(rv.author)}${rv.role ? ' • ' + escapeHtml(rv.role) : ''}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      if (blockId === 'faq') {
+        if (!state.faq.length) return '';
+        return `
+          <div class="space-y-1.5">
+            <div style="color:${pal.textMuted};" class="text-[11px] font-semibold uppercase tracking-wider">Частые вопросы</div>
+            ${state.faq.map(f => `
+              <details style="${subStyle}" class="px-3 py-2">
+                <summary class="text-xs font-semibold cursor-pointer list-none flex items-center justify-between gap-2">
+                  <span>${escapeHtml(f.q)}</span>
+                  <span style="color:${pal.accent};">+</span>
+                </summary>
+                <p style="color:${pal.textMuted};" class="text-xs mt-1.5 leading-relaxed">${escapeHtml(f.a)}</p>
+              </details>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      if (blockId === 'lead') {
+        const inputBg = pal.isLight ? '#ffffff' : 'rgba(9, 6, 18, 0.65)';
+        const inputText = pal.isLight ? '#0f172a' : '#f8fafc';
+        return `
+          <form onsubmit="submitQuickLead(event)" style="${subStyle}" class="p-3.5 space-y-2">
+            <div class="text-xs sm:text-sm font-bold">${escapeHtml(state.leadForm.title || 'Быстрая заявка')}</div>
+            <input id="leadSenderName" type="text" placeholder="Ваше имя" style="background:${inputBg}; color:${inputText}; border-color:${pal.cardBorder}; border-radius:${Math.max(8, r - 8)}px;" class="w-full px-3 py-1.5 border text-xs focus:outline-none" />
+            <input id="leadTaskText" type="text" placeholder="Коротко опишите задачу..." style="background:${inputBg}; color:${inputText}; border-color:${pal.cardBorder}; border-radius:${Math.max(8, r - 8)}px;" class="w-full px-3 py-1.5 border text-xs focus:outline-none" />
+            <button type="submit" style="background:${pal.accent}; color:#ffffff; border-radius:${Math.max(8, r - 8)}px;" class="w-full py-2 text-xs font-semibold hover:opacity-95">
+              Отправить заявку
+            </button>
+          </form>
+        `;
+      }
+
+      return '';
+    }
+
+    // Обработка формы быстрой заявки
+    function submitQuickLead(event) {
+      event.preventDefault();
+      const sender = (document.getElementById('leadSenderName')?.value || '').trim();
+      const task = (document.getElementById('leadTaskText')?.value || '').trim();
+      const summary = `Заявка${sender ? ' от ' + sender : ''}${task ? ': ' + task : ''}`;
+
+      if (state.leadForm.channel === 'email' && state.profile.email) {
+        const mailUrl = `mailto:${encodeURIComponent(state.profile.email)}?subject=${encodeURIComponent('Заявка с Kl1ni VIZ')}&body=${encodeURIComponent(summary)}`;
+        window.open(mailUrl, '_blank', 'noopener,noreferrer');
+        showToast('Открыт почтовый клиент');
+        return;
+      }
+
+      const tgHandle = normalizeTelegramHandle(state.profile.telegram);
+      if (tgHandle) {
+        const tgUrl = `https://t.me/${encodeURIComponent(tgHandle)}?text=${encodeURIComponent(summary)}`;
+        window.open(tgUrl, '_blank', 'noopener,noreferrer');
+        showToast('Открыт Telegram с текстом заявки');
+      } else {
+        showToast('Укажите @username в Telegram или email в профиле', true);
+      }
+    }
+
+    // Рендеринг живого предпросмотра
+    function renderPreview() {
+      const surface = document.getElementById('liveCardSurface');
+      const content = document.getElementById('liveCardContent');
+      if (!surface || !content) return;
+
+      const pal = getActivePalette();
+      const radiusPx = Number(state.style.radius || 20);
+      const gapClass = state.style.compact ? 'space-y-3' : 'space-y-4';
+
+      surface.style.background = pal.surfaceBg;
+      surface.style.color = pal.textMain;
+      surface.style.borderRadius = `${Math.min(36, radiusPx + 8)}px`;
+      surface.className = `border border-white/15 p-5 sm:p-6 shadow-2xl overflow-hidden transition-all duration-200 ${getFontClass()}`;
+
+      const themeSwitcherHtml = state.profile.allowVisitorThemeSwitch
+        ? `<button type="button" onclick="visitorThemeOverride = visitorThemeOverride === 'daylight' ? 'violet-dark' : 'daylight'; renderPreview();" style="background:${pal.cardSubBg}; color:${pal.textMuted}; border:1px solid ${pal.cardBorder};" class="px-2.5 py-1 rounded-full text-[11px] font-medium">
+            ${pal.theme === 'daylight' ? '☾ Тёмная' : '☀ Светлая'}
+           </button>`
+        : '';
+
+      const badgeHtml = state.profile.badge
+        ? `<span style="background:${pal.accent}26; color:${pal.isLight ? pal.accent : '#f5f3ff'}; border:1px solid ${pal.accent}55;" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold">
+            ${escapeHtml(state.profile.badge)}
+           </span>`
+        : '';
+
+      const vcfBtnHtml = state.profile.showVcf
+        ? `<button type="button" onclick="downloadVcfContact()" style="background:${pal.cardSubBg}; color:${pal.textMain}; border:1px solid ${pal.cardBorder}; border-radius:${Math.max(10, radiusPx - 8)}px;" class="px-3 py-1.5 text-xs font-semibold hover:opacity-90">
+            + Контакт (.vcf)
+           </button>`
+        : '';
+
+      const blocksHtml = state.blockOrder
+        .filter(b => b.visible)
+        .map(b => renderBlockHtml(b.id, pal))
+        .filter(Boolean)
+        .join('');
+
+      content.innerHTML = `
+        <div class="${gapClass}">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <img src="${escapeHtml(state.profile.avatar || 'https://placehold.co/160x160/2e1065/f5f3ff?text=K1')}" alt="${escapeHtml(state.profile.name)}" onerror="this.src='https://placehold.co/160x160/2e1065/f5f3ff?text=K1'" style="border-radius:${Math.max(12, radiusPx - 4)}px; border:1px solid ${pal.accent}55;" class="w-16 h-16 object-cover shrink-0 bg-black/20" />
+              <div class="min-w-0 space-y-1">
+                ${badgeHtml ? `<div>${badgeHtml}</div>` : ''}
+                <h2 class="text-lg sm:text-xl font-extrabold tracking-tight truncate">${escapeHtml(state.profile.name || 'Имя')}</h2>
+                ${state.profile.role ? `<p style="color:${pal.textMuted};" class="text-xs font-medium truncate">${escapeHtml(state.profile.role)}</p>` : ''}
+              </div>
+            </div>
+            ${themeSwitcherHtml}
+          </div>
+
+          ${state.profile.bio ? `<p style="color:${pal.textMuted};" class="text-xs sm:text-sm leading-relaxed">${escapeHtml(state.profile.bio)}</p>` : ''}
+
+          ${vcfBtnHtml ? `<div>${vcfBtnHtml}</div>` : ''}
+
+          <div class="${gapClass}">${blocksHtml}</div>
+
+          <footer style="color:${pal.textMuted}; border-top:1px solid ${pal.cardBorder};" class="pt-3 text-center text-[11px]">
+            Создано в Kl1ni VIZ
+          </footer>
+        </div>
+      `;
+    }
+
+    // Генерация автономного HTML-файла
+    function buildStandaloneHtml() {
+      const pal = getActivePalette();
+      const pageTitle = escapeHtml((state.profile.name || 'Визитка') + ' — Kl1ni VIZ');
+      const radiusPx = Number(state.style.radius || 20);
+      const fontFamilyCss = state.style.font === 'mono'
+        ? "'JetBrains Mono', monospace"
+        : state.style.font === 'display'
+          ? "'Space Grotesk', 'Inter', sans-serif"
+          : "'Inter', system-ui, sans-serif";
+
+      const badgeHtml = state.profile.badge
+        ? `<span class="badge">${escapeHtml(state.profile.badge)}</span>`
+        : '';
+
+      const blocksHtml = state.blockOrder
+        .filter(b => b.visible)
+        .map(b => renderBlockHtml(b.id, pal))
+        .filter(Boolean)
+        .join('\n');
+
+      return `<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${pageTitle}</title>
+  <script src="https://cdn.tailwindcss.com"><\/script>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 24px 16px;
+      font-family: ${fontFamilyCss};
+      background: ${pal.surfaceBg};
+      color: ${pal.textMain};
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+    .card {
+      width: 100%;
+      max-width: 480px;
+      border-radius: ${Math.min(36, radiusPx + 8)}px;
+      border: 1px solid ${pal.cardBorder};
+      padding: 24px;
+      background: ${pal.cardSubBg};
+      backdrop-filter: blur(12px);
+    }
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: ${pal.accent}26;
+      color: ${pal.isLight ? pal.accent : '#f5f3ff'};
+      border: 1px solid ${pal.accent}55;
+      margin-bottom: 6px;
+    }
+  </style>
+</head>
+<body>
+  <main class="card space-y-4">
+    <div class="flex items-center gap-3.5">
+      <img src="${escapeHtml(state.profile.avatar || 'https://placehold.co/160x160/2e1065/f5f3ff?text=K1')}" alt="${escapeHtml(state.profile.name)}" style="width:64px;height:64px;object-fit:cover;border-radius:${Math.max(12, radiusPx - 4)}px;" />
+      <div>
+        ${badgeHtml}
+        <h1 class="text-xl font-extrabold">${escapeHtml(state.profile.name || 'Визитка')}</h1>
+        ${state.profile.role ? `<p style="color:${pal.textMuted};" class="text-xs">${escapeHtml(state.profile.role)}</p>` : ''}
+      </div>
+    </div>
+    ${state.profile.bio ? `<p style="color:${pal.textMuted};" class="text-sm leading-relaxed">${escapeHtml(state.profile.bio)}</p>` : ''}
+    <div class="space-y-3">
+      ${blocksHtml}
+    </div>
+    <footer style="color:${pal.textMuted};" class="pt-2 text-center text-xs">Создано в Kl1ni VIZ</footer>
+  </main>
+</body>
+</html>`;
+    }
+
+    function openExportModal() {
+      const area = document.getElementById('exportCodeArea');
+      const modal = document.getElementById('exportModal');
+      if (area) area.value = buildStandaloneHtml();
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeExportModal() {
+      const modal = document.getElementById('exportModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function downloadStandaloneHtml() {
+      const html = buildStandaloneHtml();
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'index.html';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      showToast('Файл index.html скачан');
+    }
+
+    function copyGeneratedHtml() {
+      const area = document.getElementById('exportCodeArea');
+      if (!area) return;
+      area.value = buildStandaloneHtml();
+      area.select();
+      try {
+        document.execCommand('copy');
+        showToast('HTML-код скопирован');
+      } catch (err) {
+        showToast('Выделите текст и нажмите Ctrl+C', true);
+      }
+    }
+
+    function shareCurrentCard() {
+      const shareUrl = (state.profile.publicUrl || window.location.href || '').trim();
+      try {
+        const tmp = document.createElement('input');
+        tmp.value = shareUrl;
+        document.body.appendChild(tmp);
+        tmp.select();
+        document.execCommand('copy');
+        tmp.remove();
+        showToast('Ссылка скопирована');
+      } catch (err) {
+        showToast('Не удалось скопировать ссылку', true);
+      }
+    }
+
+    // Инициализация приложения при загрузке
+    window.addEventListener('DOMContentLoaded', () => {
+      syncEditorInputsFromState();
+      renderAllEditors();
+      renderDraftsList();
+      refreshQrCode();
+      renderPreview();
+    });
+  </script>
+</body>
+</html>
